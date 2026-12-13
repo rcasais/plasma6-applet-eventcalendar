@@ -197,7 +197,7 @@ PlasmoidItem {
 			logger.debug('currentTime', timeModel.currentTime)
 			monthViewDate = today
 			selectedDate = today
-			agendaModel.selectedEmptyDate = new Date(NaN)
+			agendaModel.selectedAgendaDate = new Date(NaN)
 			scrollToSelection()
 		}
 
@@ -237,7 +237,7 @@ PlasmoidItem {
 	readonly property bool inlinePanelMode: isVerticalPanel && plasmoid.configuration.inlineCalendarInVerticalPanel
 	onInlinePanelModeChanged: {
 		if (!inlinePanelMode) releasePanelInput()
-		agendaModel.selectedEmptyDate = new Date(NaN)
+		agendaModel.selectedAgendaDate = new Date(NaN)
 		Qt.callLater(function() {
 			if (logic.popup) logic.popup.deferredUpdateUI()
 		})

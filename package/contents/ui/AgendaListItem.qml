@@ -231,7 +231,10 @@ GridLayout {
 		Layout.alignment: Qt.AlignTop | Qt.AlignLeft
 		Layout.column: agendaView.narrowLayout ? 0 : (weatherOnRight ? 1 : 2)
 		Layout.row: agendaView.narrowLayout ? (weatherLinkRect.visible ? 2 : 1) : 0
-		Layout.fillWidth: true
+		Binding on Layout.fillWidth {
+			when: agendaView.narrowLayout
+			value: true
+		}
 		spacing: appletConfig.agendaEventSpacing
 
 		NewEventForm {

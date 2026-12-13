@@ -27,7 +27,7 @@ ConfigPage {
 
 	CheckBox {
 		Layout.fillWidth: true
-		text: i18n("Show calendar inline in vertical panels")
+		text: i18n("Replace the clock with an inline calendar in vertical panels")
 		checked: !!page.cfg_inlineCalendarInVerticalPanel
 		onToggled: page.cfg_inlineCalendarInVerticalPanel = checked
 	}

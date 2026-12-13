@@ -148,7 +148,10 @@ LinkRect {
 
 			PlasmaComponents3.Label {
 				id: eventDateTime
-				Layout.fillWidth: true
+				Binding on Layout.fillWidth {
+					when: agendaView.narrowLayout
+					value: true
+				}
 				wrapMode: agendaView.narrowLayout ? Text.Wrap : Text.NoWrap
 				text: {
 					if (model.location) {

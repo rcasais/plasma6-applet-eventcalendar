@@ -17,7 +17,7 @@ ListModel {
 	property int showNextNumDays: 14
 	property bool showAllDaysInMonth: true
 	property bool showEmptyDays: true
-	property date selectedEmptyDate: new Date(NaN)
+	property date selectedAgendaDate: new Date(NaN)
 	property bool clipPastEvents: false
 	property bool clipPastEventsToday: false
 	property bool clipEventsOutsideLimits: true
@@ -310,7 +310,8 @@ ListModel {
 			// Remove calendar from different months
 			for (var i = 0; i < agendaItemList.length; i++) {
 				var agendaItem = agendaItemList[i]
-				if (agendaItem.date < currentMonthMin || currentMonthMaxExclusive <= agendaItem.date && nextNumDaysEndExclusive < agendaItem.date) {
+				if (!Shared.isSameDate(agendaItem.date, selectedAgendaDate)
+					&& (agendaItem.date < currentMonthMin || currentMonthMaxExclusive <= agendaItem.date && nextNumDaysEndExclusive < agendaItem.date)) {
 					// console.log('removed agendaItem:', agendaItem.date)
 					agendaItemList.splice(i, 1)
 					i--
@@ -339,7 +340,7 @@ ListModel {
 			}
 			for (var i = 0; i < agendaItemList.length; i++) {
 				var agendaItem = agendaItemList[i]
-				if (agendaItem.date < minDate) {
+				if (agendaItem.date < minDate && !Shared.isSameDate(agendaItem.date, selectedAgendaDate)) {
 					// console.log('removed agendaItem:', agendaItem.date)
 					agendaItemList.splice(i, 1)
 					i--
@@ -347,8 +348,8 @@ ListModel {
 			}
 		}
 
-		if (!isNaN(selectedEmptyDate.valueOf())) {
-			addAgendaItemIfMissing(agendaItemList, selectedEmptyDate)
+		if (!isNaN(selectedAgendaDate.valueOf())) {
+			addAgendaItemIfMissing(agendaItemList, selectedAgendaDate)
 		}
 
 		// Make sure the agendaItemList is sorted.

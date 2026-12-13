@@ -125,15 +125,15 @@ import "./weather/WeatherApi.js" as WeatherApi
 		function onDateSelected(newDateTime) {
 			// logger.debug('onDateSelected', selectedDate)
 			if (popup.panelMode) {
-				agendaModel.selectedEmptyDate = new Date(NaN)
-				popup.deferredUpdateUI()
+				agendaModel.selectedAgendaDate = new Date(NaN)
+				popup.deferredUpdateAgenda()
 			}
 			scrollToSelection()
 		}
 		function onDateClicked(clickedDate) {
 			if (popup.panelMode) {
-				agendaModel.selectedEmptyDate = clickedDate
-				popup.deferredUpdateUI()
+				agendaModel.selectedAgendaDate = clickedDate
+				popup.deferredUpdateAgenda()
 			}
 		}
 	}
@@ -152,7 +152,7 @@ import "./weather/WeatherApi.js" as WeatherApi
 	onMonthViewDateChanged: {
 		logger.debug('onMonthViewDateChanged', monthViewDate)
 		if (panelMode) {
-			agendaModel.selectedEmptyDate = new Date(NaN)
+			agendaModel.selectedAgendaDate = new Date(NaN)
 			deferredUpdateUI()
 		}
 		var startOfMonth = new Date(monthViewDate)
@@ -442,7 +442,8 @@ import "./weather/WeatherApi.js" as WeatherApi
 			AgendaView {
 			id: agendaView
 			narrowLayout: popup.panelMode
-			footerHeight: popup.panelMode ? Math.max(refreshButton.height, googleCalendarButton.visible ? googleCalendarButton.height : 0) + Kirigami.Units.smallSpacing : 0
+			footerHeight: popup.panelMode ? Math.max(refreshButton.height, googleCalendarButton.visible ? googleCalendarButton.height : 0)
+				+ Kirigami.Units.smallSpacing + (errorMessageArea.height > 0 ? errorMessageArea.height + Kirigami.Units.smallSpacing : 0) : 0
 			visible: showAgenda
 				Layout.column: 0
 				Layout.row: popup.twoColumns ? ((popup.showMeteogram || popup.showTimer) ? 1 : 0) : (popup.topWidgetsCount + (monthView.visible ? 1 : 0))
@@ -467,19 +468,30 @@ import "./weather/WeatherApi.js" as WeatherApi
 				eventModel.createEvent(calendarId, date, text, timing)
 			}
 
-			Kirigami.InlineMessage {
-				id: errorMessageWidget
+			ScrollView {
+				id: errorMessageArea
 				anchors.left: parent.left
-				anchors.bottom: googleCalendarButton.visible ? googleCalendarButton.top : parent.bottom
-				anchors.right: googleCalendarButton.visible ? parent.right : refreshButton.left
+				anchors.bottom: popup.panelMode ? refreshButton.top : parent.bottom
+				anchors.right: popup.panelMode ? parent.right : refreshButton.left
 				anchors.margins: Kirigami.Units.smallSpacing
-				text: logic.currentErrorMessage
-				type: logic.currentErrorType === ErrorType.NetworkError ? Kirigami.MessageType.Warning : Kirigami.MessageType.Error
-				showCloseButton: true
-				// The close button sets visible itself, so visibility is managed imperatively.
-				visible: false
-				onTextChanged: visible = !!text
-				Component.onCompleted: visible = !!text
+				height: !errorMessageWidget.visible ? 0 : (popup.panelMode ? Math.min(errorMessageWidget.implicitHeight, parent.height / 2) : errorMessageWidget.implicitHeight)
+				contentWidth: availableWidth
+				contentHeight: errorMessageWidget.implicitHeight
+				clip: popup.panelMode
+				ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+				ScrollBar.vertical.policy: popup.panelMode ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff
+
+				Kirigami.InlineMessage {
+					id: errorMessageWidget
+					width: errorMessageArea.availableWidth
+					text: logic.currentErrorMessage
+					type: logic.currentErrorType === ErrorType.NetworkError ? Kirigami.MessageType.Warning : Kirigami.MessageType.Error
+					showCloseButton: true
+					// The close button sets visible itself, so visibility is managed imperatively.
+					visible: false
+					onTextChanged: visible = !!text
+					Component.onCompleted: visible = !!text
+				}
 			}
 
 				PlasmaComponents3.Button {
@@ -491,9 +503,9 @@ import "./weather/WeatherApi.js" as WeatherApi
 					anchors.right: refreshButton.left
 					anchors.rightMargin: Kirigami.Units.smallSpacing
 					hoverEnabled: true
-					opacity: hovered ? 1 : 0.5
-					ToolTip.text: i18n("Open Google Calendar")
-					Accessible.name: ToolTip.text
+					opacity: hovered || activeFocus ? 1 : 0.5
+					ToolTip.text: i18n("Open Google Calendar using the account signed into your browser")
+					Accessible.name: i18n("Open Google Calendar")
 					ToolTip.visible: hovered
 					ToolTip.delay: Kirigami.Units.toolTipDelay
 					onClicked: Qt.openUrlExternally("https://calendar.google.com/")
@@ -502,7 +514,7 @@ import "./weather/WeatherApi.js" as WeatherApi
 				PlasmaComponents3.Button {
 					id: refreshButton
 					icon.name: 'view-refresh'
-					opacity: popup.panelMode && !hovered ? 0.5 : 1
+					opacity: popup.panelMode && !(hovered || activeFocus) ? 0.5 : 1
 					anchors.bottom: parent.bottom
 					anchors.right: parent.right
 					anchors.rightMargin: agendaView.scrollbarWidth
@@ -540,7 +552,19 @@ import "./weather/WeatherApi.js" as WeatherApi
 		onTriggered: popup.updateUI()
 	}
 	function deferredUpdateUI() {
+		updateAgendaTimer.stop()
 		updateUITimer.restart()
+	}
+	Timer {
+		id: updateAgendaTimer
+		interval: 100
+		onTriggered: {
+			popup.updateAgenda()
+			popup.scrollToSelection()
+		}
+	}
+	function deferredUpdateAgenda() {
+		if (!updateUITimer.running) updateAgendaTimer.restart()
 	}
 
 	property bool agendaRepopulatePending: false
@@ -558,7 +582,21 @@ import "./weather/WeatherApi.js" as WeatherApi
 		if (updateUITimer.running) {
 			updateUITimer.running = false
 		}
+		updateAgendaTimer.stop()
+		updateAgenda()
+		try {
+			monthView.parseGCalEvents(eventModel.eventsData)
+		} catch (e) {
+			logger.log('updateUI: monthView.parseGCalEvents failed', e, e && e.stack)
+		}
+		try {
+			scrollToSelection()
+		} catch (e) {
+			logger.log('updateUI: scrollToSelection failed', e, e && e.stack)
+		}
+	}
 
+	function updateAgenda() {
 		// Each step is independent so one bad event can't break the rest.
 		// Repopulating rebuilds the event delegates, so hold it while an edit form is open.
 		if (agendaView.openEditForms > 0) {
@@ -575,16 +613,6 @@ import "./weather/WeatherApi.js" as WeatherApi
 			agendaModel.parseWeatherForecast(logic.dailyWeatherData)
 		} catch (e) {
 			logger.log('updateUI: agendaModel.parseWeatherForecast failed', e, e && e.stack)
-		}
-		try {
-			monthView.parseGCalEvents(eventModel.eventsData)
-		} catch (e) {
-			logger.log('updateUI: monthView.parseGCalEvents failed', e, e && e.stack)
-		}
-		try {
-			scrollToSelection()
-		} catch (e) {
-			logger.log('updateUI: scrollToSelection failed', e, e && e.stack)
 		}
 	}
 	}
