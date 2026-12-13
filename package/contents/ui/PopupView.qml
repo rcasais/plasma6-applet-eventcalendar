@@ -442,7 +442,7 @@ import "./weather/WeatherApi.js" as WeatherApi
 			AgendaView {
 			id: agendaView
 			narrowLayout: popup.panelMode
-			footerHeight: popup.panelMode ? refreshButton.height + Kirigami.Units.smallSpacing : 0
+			footerHeight: popup.panelMode ? Math.max(refreshButton.height, googleCalendarButton.visible ? googleCalendarButton.height : 0) + Kirigami.Units.smallSpacing : 0
 			visible: showAgenda
 				Layout.column: 0
 				Layout.row: popup.twoColumns ? ((popup.showMeteogram || popup.showTimer) ? 1 : 0) : (popup.topWidgetsCount + (monthView.visible ? 1 : 0))
@@ -470,8 +470,8 @@ import "./weather/WeatherApi.js" as WeatherApi
 			Kirigami.InlineMessage {
 				id: errorMessageWidget
 				anchors.left: parent.left
-				anchors.bottom: parent.bottom
-				anchors.right: refreshButton.left
+				anchors.bottom: googleCalendarButton.visible ? googleCalendarButton.top : parent.bottom
+				anchors.right: googleCalendarButton.visible ? parent.right : refreshButton.left
 				anchors.margins: Kirigami.Units.smallSpacing
 				text: logic.currentErrorMessage
 				type: logic.currentErrorType === ErrorType.NetworkError ? Kirigami.MessageType.Warning : Kirigami.MessageType.Error
@@ -483,8 +483,26 @@ import "./weather/WeatherApi.js" as WeatherApi
 			}
 
 				PlasmaComponents3.Button {
+					id: googleCalendarButton
+					visible: popup.panelMode && popup.eventModel.hasGoogleAccount
+					enabled: visible
+					icon.name: 'internet-web-browser'
+					anchors.bottom: parent.bottom
+					anchors.right: refreshButton.left
+					anchors.rightMargin: Kirigami.Units.smallSpacing
+					hoverEnabled: true
+					opacity: hovered ? 1 : 0.5
+					ToolTip.text: i18n("Open Google Calendar")
+					Accessible.name: ToolTip.text
+					ToolTip.visible: hovered
+					ToolTip.delay: Kirigami.Units.toolTipDelay
+					onClicked: Qt.openUrlExternally("https://calendar.google.com/")
+				}
+
+				PlasmaComponents3.Button {
 					id: refreshButton
 					icon.name: 'view-refresh'
+					opacity: popup.panelMode && !hovered ? 0.5 : 1
 					anchors.bottom: parent.bottom
 					anchors.right: parent.right
 					anchors.rightMargin: agendaView.scrollbarWidth

@@ -10,6 +10,14 @@ CalendarManager {
 	property var calendarManagerList: []
 	property var calendarPluginMap: ({}) // Empty Map
 	property var eventsData: { "items": [] }
+	readonly property bool hasGoogleAccount: {
+		if (googleApiSession.accessToken) return true
+		for (var i = 0; i < extraAccounts.count; i++) {
+			var account = extraAccounts.objectAt(i)
+			if (account && account.session.accessToken) return true
+		}
+		return false
+	}
 
 	Component.onCompleted: {
 		bindSignals(googleCalendarManager)
